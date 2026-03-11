@@ -1,0 +1,711 @@
+<!DOCTYPE html>
+<html>
+<head>
+    <title>Smokey's Trip</title>
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <style>
+        /* --- CSS STYLING --- */
+        body {
+            margin: 0;
+            overflow: hidden; 
+            background: #87CEEB; /* Sky Blue */
+            color: #333;
+            font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            justify-content: flex-start; /* Align top on mobile */
+            height: 100vh;
+            user-select: none; 
+            -webkit-user-select: none;
+            touch-action: none; 
+        }
+
+        /* WRAPPER to center content vertically on desktop */
+        #main-wrapper {
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            justify-content: center;
+            width: 100%;
+            height: 100%;
+            position: relative;
+        }
+
+        /* The Game Window */
+        canvas {
+            background: #555;
+            border: 6px solid #333;
+            border-radius: 4px;
+            box-shadow: 0 10px 30px rgba(0,0,0,0.4);
+            width: 95%;
+            max-width: 600px;
+            height: auto; 
+            /* On mobile, limit height to leave room for controls */
+            max-height: 55vh; 
+            display: block;
+            margin-bottom: 10px;
+        }
+
+        /* --- MOBILE CONTROLS AREA --- */
+        #mobile-controls-area {
+            display: none; /* Hidden on desktop */
+            width: 100%;
+            max-width: 600px;
+            height: 35vh; 
+            align-items: center;
+            justify-content: space-evenly; /* Spread buttons and joystick */
+            position: relative;
+            padding-bottom: 10px;
+        }
+
+        /* D-Pad Buttons */
+        .dpad-btn {
+            width: 80px;
+            height: 80px;
+            background: rgba(255, 255, 255, 0.2);
+            border: 2px solid rgba(255, 255, 255, 0.5);
+            border-radius: 15px;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            cursor: pointer;
+            user-select: none;
+            -webkit-tap-highlight-color: transparent;
+        }
+        .dpad-btn:active {
+            background: rgba(255, 255, 255, 0.4);
+            transform: scale(0.95);
+        }
+        
+        /* D-Pad SVG Icons */
+        .dpad-btn svg {
+            width: 50px;
+            height: 50px;
+            fill: white;
+            pointer-events: none;
+            filter: drop-shadow(0 2px 4px rgba(0,0,0,0.5));
+        }
+
+        /* Joystick Zone */
+        #joystick-zone {
+            width: 120px;
+            height: 120px;
+            background: rgba(50, 50, 50, 0.2); 
+            border: 4px solid rgba(255, 255, 255, 0.4);
+            border-radius: 50%;
+            position: relative;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+        }
+
+        #joystick-knob {
+            width: 50px;
+            height: 50px;
+            background: #FF8200; /* TN Orange */
+            border-radius: 50%;
+            box-shadow: 0 4px 10px rgba(0,0,0,0.4);
+            position: absolute;
+            transform: translate(0, 0); 
+            transition: transform 0.1s ease-out; 
+        }
+        #joystick-knob.dragging { transition: none; }
+
+        /* Toggle Buttons */
+        .toggle-btn {
+            position: absolute;
+            right: 20px;
+            cursor: pointer;
+            z-index: 100;
+            background: rgba(0,0,0,0.6);
+            width: 40px; 
+            height: 40px;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            border-radius: 50%;
+            border: 2px solid white;
+            color: white;
+        }
+        .toggle-btn:active { transform: scale(0.9); }
+        .toggle-btn svg { width: 20px; height: 20px; fill: white; pointer-events: none; }
+        .toggle-btn.off::after {
+            content: ''; position: absolute; top: 50%; left: 50%; width: 70%; height: 3px;
+            background: #ff4444; transform: translate(-50%, -50%) rotate(-45deg);
+            border-radius: 2px; box-shadow: 0 0 2px black;
+        }
+        .toggle-btn.off { opacity: 0.8; }
+
+        #soundToggle { top: 20px; }
+        #musicToggle { top: 70px; } 
+
+        /* HUD */
+        #ui-container {
+            width: 600px; max-width: 95%; 
+            display: flex; justify-content: space-between;
+            margin-bottom: 5px; color: white;
+            text-shadow: 2px 2px 0px #000; font-weight: bold; font-size: 18px; 
+            display: none; 
+        }
+        .stat-box {
+            background: rgba(0,0,0,0.6); padding: 5px 10px;
+            border-radius: 8px; border: 2px solid #fff;
+            display: flex; align-items: center; gap: 5px;
+        }
+        #heart-container { display: flex; gap: 2px; }
+        .heart-icon { width: 20px; height: 20px; fill: #ff3333; filter: drop-shadow(1px 1px 0 black); }
+        
+        /* OVERLAYS */
+        .overlay {
+            position: absolute; top: 50%; left: 50%; transform: translate(-50%, -50%);
+            background: rgba(0, 0, 0, 0.95); color: white; padding: 20px;
+            border-radius: 15px; border: 4px solid #FF8200; text-align: center;
+            z-index: 200; width: 90%; max-width: 450px; display: none;
+            box-shadow: 0 0 50px rgba(0,0,0,0.8);
+        }
+
+        p { font-size: 15px; color: #ddd; line-height: 1.4; margin-bottom: 10px; }
+        
+        button {
+            padding: 12px 25px; font-size: 18px; cursor: pointer;
+            background: #FF8200; color: white; border: 2px solid white;
+            border-radius: 8px; margin-top: 15px; font-weight: bold;
+        }
+        button:active { transform: translateY(2px); }
+        
+        table { width: 100%; margin-top: 15px; border-collapse: collapse; font-size: 14px; }
+        th, td { padding: 5px; border-bottom: 1px solid #555; text-align: left; }
+        th { color: #FF8200; } td:last-child { text-align: right; }
+
+        .footer-credits {
+            margin-top: 15px; padding-top: 10px; border-top: 1px solid #444;
+            font-size: 10px; color: #888; line-height: 1.3; text-align: left;
+        }
+        .footer-credits a { color: #aaa; text-decoration: none; }
+        .footer-credits a:hover { text-decoration: underline; }
+
+        .splash-img {
+            max-width: 100%; width: 260px; height: auto;
+            border-radius: 8px; border: 2px solid #555; margin-bottom: 10px;
+            box-shadow: 0 0 15px rgba(255, 130, 0, 0.3);
+        }
+
+        /* Instruction Text Switching */
+        .inst-desktop { display: inline; }
+        .inst-mobile { display: none; }
+        body.is-mobile .inst-desktop { display: none; }
+        body.is-mobile .inst-mobile { display: inline; }
+    </style>
+</head>
+<body>
+
+    <!-- Toggle Buttons -->
+    <div id="soundToggle" class="toggle-btn" onclick="toggleSound()" title="Toggle Sound Effects">
+        <svg viewBox="0 0 24 24"><path d="M3 9v6h4l5 5V4L7 9H3zm13.5 3c0-1.77-1.02-3.29-2.5-4.03v8.05c1.48-.73 2.5-2.25 2.5-4.02zM14 3.23v2.06c2.89.86 5 3.54 5 6.71s-2.11 5.85-5 6.71v2.06c4.01-.91 7-4.49 7-8.77s-2.99-7.86-7-8.77z"/></svg>
+    </div>
+
+    <div id="musicToggle" class="toggle-btn" onclick="toggleMusic()" title="Toggle Music">
+        <svg viewBox="0 0 24 24"><path d="M12 3v10.55c-.59-.34-1.27-.55-2-.55-2.21 0-4 1.79-4 4s1.79 4 4 4 4-1.79 4-4V7h4V3h-6z"/></svg>
+    </div>
+
+    <!-- MAIN LAYOUT WRAPPER -->
+    <div id="main-wrapper">
+        
+        <!-- HUD -->
+        <div id="ui-container">
+            <div class="stat-box">Score: <span id="scoreSpan">0</span></div>
+            <div class="stat-box">Level: <span id="levelSpan">1</span> | <span id="timeSpan">15</span>s</div>
+            <div class="stat-box"><span id="heart-container"></span></div>
+        </div>
+        
+        <canvas id="gameCanvas" width="600" height="500"></canvas>
+
+        <!-- HYBRID CONTROLS: LEFT BUTTON (SVG) | JOYSTICK | RIGHT BUTTON (SVG) -->
+        <div id="mobile-controls-area">
+            <div class="dpad-btn" id="btn-left">
+                <!-- SVG Left Arrow -->
+                <svg viewBox="0 0 24 24"><path d="M15.41 7.41L14 6l-6 6 6 6 1.41-1.41L10.83 12z"/></svg>
+            </div>
+            
+            <div id="joystick-zone">
+                <div id="joystick-knob"></div>
+            </div>
+
+            <div class="dpad-btn" id="btn-right">
+                <!-- SVG Right Arrow -->
+                <svg viewBox="0 0 24 24"><path d="M10 6L8.59 7.41 13.17 12l-4.58 4.59L10 18l6-6z"/></svg>
+            </div>
+        </div>
+
+    </div>
+
+    <!-- START SCREEN -->
+    <div id="splashScreen" class="overlay" style="display: block;">
+        
+        <img src="https://higherelearning.com/media/SmokeyTripSplashSmall.jpg" class="splash-img" alt="Smokey The Dog">
+
+        <p style="font-size: 16px; margin-bottom: 10px; color: white;">Help Smokey navigate the busy streets of Knoxville to get to the <strong>Digital Learning Building</strong>.</p>
+
+        <p style="font-size: 14px; color: #aaa;">
+            <!-- DYNAMIC INSTRUCTIONS -->
+            <span class="inst-desktop">Use <strong>Arrow Keys</strong> to Move.<br></span>
+            <span class="inst-mobile">Use <strong>Joystick</strong> or <strong>Buttons</strong> to Move.<br></span>
+            
+            Avoid Cars & Buses.<br>
+            Collect <strong style="color:#FF8200">Orange Bones</strong> for Extra Points!
+        </p>
+        <button onclick="startGame()">Start Journey</button>
+
+        <div class="footer-credits">
+            Smokey's Trip v.1.0 12-11-25.<br>
+            Bark sound from <a href="https://www.freesoundslibrary.com/small-dog-woof-woof-sound/" target="_blank">FreeSoundsLibrary</a> under CC by 4.0.<br>
+            "Hot Chip" by Podington Bear is licensed under CC by NC 3.0. <a href="https://freemusicarchive.org/music/Podington_Bear/Homage_Fromage/Hot_Chip/" target="_blank">FreeMusicArchive</a>.
+        </div>
+    </div>
+
+    <!-- GAME OVER / WIN SCREEN -->
+    <div id="endScreen" class="overlay">
+        <h1 id="endTitle">GAME OVER</h1>
+        <p id="endMessage"></p>
+        <div id="finalScore" style="font-size: 22px; font-weight: bold; color: white;">Score: 0</div>
+        <h3>High Scores</h3>
+        <table id="scoreTable"></table>
+        <button onclick="resetGame()">Try Again</button>
+    </div>
+
+    <!-- JAVASCRIPT LOGIC -->
+    <script>
+        
+        // --- GAME CONFIG ---
+        const GAME_CONFIG = {
+            LEVEL_DURATION: 15,
+            STARTING_LIVES: 3,
+            INVULNERABILITY_TIME: 2000,
+            PLAYER_SPEED: 5,
+            MOBILE_SPEED_RATIO: 0.75, // 75% speed for joystick
+            PLAYER_WIDTH: 40,
+            PLAYER_HEIGHT: 60,
+            SPAWN_RATES: { 1: 80, 2: 55, 3: 45 }, 
+            COLORS: {
+                VEST: '#FF8200', DOG_BODY: '#607D8B', BONE: '#FF8200', 
+                TEXT_WIN: '#4CAF50', TEXT_LOSE: '#FF4444'
+            },
+            SOUNDS: {
+                BARK: 'https://www.freesoundslibrary.com/wp-content/uploads/2023/03/small-dog-woof-woof-sound.mp3',
+                MUSIC: 'https://higherelearning.com/media/chip.mp3'
+            }
+        };
+
+        const HEART_SVG = `<svg class="heart-icon" viewBox="0 0 24 24"><path d="M12 21.35l-1.45-1.32C5.4 15.36 2 12.28 2 8.5 2 5.42 4.42 3 7.5 3c1.74 0 3.41.81 4.5 2.09C13.09 3.81 14.76 3 16.5 3 19.58 3 22 5.42 22 8.5c0 3.78-3.4 6.86-8.55 11.54L12 21.35z"/></svg>`;
+
+        // --- VARIABLES ---
+        const canvas = document.getElementById('gameCanvas');
+        const ctx = canvas.getContext('2d');
+        
+        const ui = {
+            container: document.getElementById('ui-container'),
+            score: document.getElementById('scoreSpan'),
+            level: document.getElementById('levelSpan'),
+            time: document.getElementById('timeSpan'),
+            hearts: document.getElementById('heart-container'),
+            splash: document.getElementById('splashScreen'),
+            end: document.getElementById('endScreen'),
+            endTitle: document.getElementById('endTitle'),
+            endMessage: document.getElementById('endMessage'),
+            finalScore: document.getElementById('finalScore'),
+            scoreTable: document.getElementById('scoreTable'),
+            soundBtn: document.getElementById('soundToggle'),
+            musicBtn: document.getElementById('musicToggle'),
+            joystickZone: document.getElementById('joystick-zone'),
+            joystickKnob: document.getElementById('joystick-knob'),
+            btnLeft: document.getElementById('btn-left'),
+            btnRight: document.getElementById('btn-right')
+        };
+
+        // --- DEVICE DETECTION ---
+        const isMobile = ('ontouchstart' in window) || (navigator.maxTouchPoints > 0);
+        if (isMobile) {
+            document.body.classList.add('is-mobile');
+            document.getElementById('mobile-controls-area').style.display = 'flex';
+        }
+
+        const AudioContext = window.AudioContext || window.webkitAudioContext;
+        let audioCtx;
+        const bgMusic = new Audio(GAME_CONFIG.SOUNDS.MUSIC);
+        bgMusic.loop = true;
+        bgMusic.volume = 0.4; 
+        const barkAudio = new Audio(GAME_CONFIG.SOUNDS.BARK);
+        let soundEnabled = true;
+        let musicEnabled = true;
+
+        let gameState = "splash"; 
+        let player = { x: 275, y: 400, w: GAME_CONFIG.PLAYER_WIDTH, h: GAME_CONFIG.PLAYER_HEIGHT };
+        let obstacles = [];
+        let bones = [];
+        let score = 0;
+        let lives = GAME_CONFIG.STARTING_LIVES;
+        let level = 1;
+        let levelTimer = GAME_CONFIG.LEVEL_DURATION;
+        let lastTime = Date.now();
+        let invulnerableUntil = 0;
+        let frameCount = 0;
+        let animationId;
+
+        let keys = { ArrowLeft: false, ArrowRight: false, ArrowUp: false, ArrowDown: false };
+        let btnState = { Left: false, Right: false }; // Track D-Pad buttons
+
+        document.addEventListener('keydown', (e) => { if (keys.hasOwnProperty(e.code)) keys[e.code] = true; });
+        document.addEventListener('keyup', (e) => { if (keys.hasOwnProperty(e.code)) keys[e.code] = false; });
+
+        // --- D-PAD LISTENERS ---
+        const bindBtn = (el, dir) => {
+            el.addEventListener('touchstart', (e) => { e.preventDefault(); btnState[dir] = true; });
+            el.addEventListener('touchend', (e) => { e.preventDefault(); btnState[dir] = false; });
+        };
+        bindBtn(ui.btnLeft, 'Left');
+        bindBtn(ui.btnRight, 'Right');
+
+        // --- JOYSTICK LOGIC ---
+        let joystickVector = { x: 0, y: 0 };
+        const JOYSTICK_MAX_RADIUS = 30; // Reduced travel for tighter control
+
+        if (isMobile) {
+            const zone = ui.joystickZone;
+            zone.addEventListener('touchstart', handleJoystick, {passive: false});
+            zone.addEventListener('touchmove', handleJoystick, {passive: false});
+            zone.addEventListener('touchend', endJoystick);
+            
+            function handleJoystick(e) {
+                e.preventDefault(); 
+                ui.joystickKnob.classList.add('dragging');
+                const touch = e.touches[0];
+                const rect = zone.getBoundingClientRect();
+                const centerX = rect.left + rect.width / 2;
+                const centerY = rect.top + rect.height / 2;
+                const dx = touch.clientX - centerX;
+                const dy = touch.clientY - centerY;
+                
+                const distance = Math.min(JOYSTICK_MAX_RADIUS, Math.sqrt(dx*dx + dy*dy));
+                const angle = Math.atan2(dy, dx);
+
+                const visualX = distance * Math.cos(angle);
+                const visualY = distance * Math.sin(angle);
+                ui.joystickKnob.style.transform = `translate(${visualX}px, ${visualY}px)`;
+
+                if (distance > 5) {
+                    const intensity = distance / JOYSTICK_MAX_RADIUS;
+                    joystickVector.x = Math.cos(angle) * intensity;
+                    joystickVector.y = Math.sin(angle) * intensity;
+                } else {
+                    joystickVector = { x: 0, y: 0 };
+                }
+            }
+
+            function endJoystick() {
+                ui.joystickKnob.classList.remove('dragging');
+                ui.joystickKnob.style.transform = `translate(0px, 0px)`;
+                joystickVector = { x: 0, y: 0 };
+            }
+        }
+
+        // --- AUDIO ---
+        function initAudio() {
+            if (!audioCtx) audioCtx = new AudioContext();
+            if (audioCtx.state === 'suspended') audioCtx.resume();
+        }
+
+        function toggleSound() {
+            soundEnabled = !soundEnabled;
+            if (soundEnabled) { ui.soundBtn.classList.remove('off'); initAudio(); } 
+            else { ui.soundBtn.classList.add('off'); }
+        }
+
+        function toggleMusic() {
+            musicEnabled = !musicEnabled;
+            if (musicEnabled) {
+                ui.musicBtn.classList.remove('off');
+                if (gameState === "playing") bgMusic.play().catch(e => {});
+            } else {
+                ui.musicBtn.classList.add('off');
+                bgMusic.pause();
+            }
+        }
+
+        function playSound(type) {
+            if (!soundEnabled) return;
+            if (type === 'bark') { barkAudio.currentTime = 0; barkAudio.play().catch(e => {}); return; }
+            if (!audioCtx) return;
+            const osc = audioCtx.createOscillator();
+            const gain = audioCtx.createGain();
+            osc.connect(gain); gain.connect(audioCtx.destination);
+            const now = audioCtx.currentTime;
+
+            if (type === 'bone') {
+                osc.type = 'sine'; osc.frequency.setValueAtTime(800, now);
+                osc.frequency.exponentialRampToValueAtTime(1200, now + 0.1);
+                gain.gain.setValueAtTime(0.3, now); gain.gain.exponentialRampToValueAtTime(0.01, now + 0.2);
+                osc.start(now); osc.stop(now + 0.2);
+            } else if (type === 'hit') {
+                osc.type = 'sawtooth'; osc.frequency.setValueAtTime(150, now);
+                osc.frequency.linearRampToValueAtTime(80, now + 0.2);
+                gain.gain.setValueAtTime(0.3, now); gain.gain.linearRampToValueAtTime(0.01, now + 0.2);
+                osc.start(now); osc.stop(now + 0.2);
+            }
+        }
+
+        function playWinMusic() {
+            if (!soundEnabled || !audioCtx) return;
+            const notes = [523.25, 659.25, 783.99, 1046.50, 783.99, 659.25, 523.25]; 
+            notes.forEach((freq, i) => {
+                const osc = audioCtx.createOscillator();
+                const gain = audioCtx.createGain();
+                osc.connect(gain); gain.connect(audioCtx.destination);
+                const now = audioCtx.currentTime + (i * 0.15);
+                osc.type = 'square'; osc.frequency.value = freq;
+                gain.gain.setValueAtTime(0.05, now); gain.gain.exponentialRampToValueAtTime(0.001, now + 0.15);
+                osc.start(now); osc.stop(now + 0.15);
+            });
+        }
+
+        // --- GRAPHICS ---
+        function drawCoonhound(x, y, w, h, opacity, isHappy) {
+            ctx.save(); ctx.translate(x, y); ctx.globalAlpha = opacity;
+            ctx.strokeStyle = "#fff"; ctx.lineWidth = 4; ctx.beginPath();
+            let speed = isHappy ? 20 : 100; let wag = Math.sin(Date.now() / speed) * (isHappy ? 15 : 5);
+            ctx.moveTo(w/2, h - 5); ctx.lineTo(w/2 + wag, h + 15); ctx.stroke();
+            ctx.fillStyle = "#fff";
+            const drawPaw = (px, py) => { ctx.beginPath(); ctx.ellipse(px, py, 6, 8, 0, 0, Math.PI*2); ctx.fill(); };
+            drawPaw(10, h-5); drawPaw(w-10, h-5); drawPaw(5, 20); drawPaw(w-5, 20);
+            ctx.fillStyle = GAME_CONFIG.COLORS.DOG_BODY; ctx.beginPath(); ctx.ellipse(w/2, h/2 + 5, 18, 30, 0, 0, Math.PI*2); ctx.fill();
+            ctx.fillStyle = GAME_CONFIG.COLORS.VEST; ctx.beginPath(); ctx.roundRect(w/2 - 16, h/2 - 10, 32, 25, 5); ctx.fill();
+            ctx.fillStyle = "rgba(255,255,255,0.6)"; ctx.fillRect(w/2 - 16, h/2 - 5, 32, 4); ctx.fillRect(w/2 - 16, h/2 + 5, 32, 4);
+            ctx.fillStyle = "#222"; ctx.beginPath(); ctx.arc(w/2, 15, 14, 0, Math.PI*2); ctx.fill();
+            ctx.fillStyle = "#D2B48C"; ctx.beginPath(); ctx.ellipse(w/2, 22, 6, 5, 0, 0, Math.PI*2); ctx.fill();
+            if (isHappy) { ctx.fillStyle = "#FF69B4"; ctx.beginPath(); ctx.ellipse(w/2 + 3, 28, 4, 6, 0.5, 0, Math.PI*2); ctx.fill(); }
+            ctx.fillStyle = "#1a1a1a"; ctx.beginPath(); ctx.ellipse(5, 15, 6, 14, 0.2, 0, Math.PI*2); ctx.fill();
+            ctx.beginPath(); ctx.ellipse(w-5, 15, 6, 14, -0.2, 0, Math.PI*2); ctx.fill();
+            ctx.fillStyle = "black"; ctx.beginPath(); ctx.arc(w/2, 10, 2, 0, Math.PI*2); ctx.fill();
+            ctx.restore();
+        }
+
+        function drawVehicle(v) {
+            ctx.fillStyle = v.color;
+            if (v.type === 'car') {
+                ctx.fillRect(v.x, v.y, v.w, v.h);
+                ctx.fillStyle = "rgba(255,255,255,0.3)"; ctx.fillRect(v.x + 5, v.y + 5, v.w - 10, v.h * 0.25);
+            } else if (v.type === 'moto') {
+                ctx.beginPath(); ctx.roundRect(v.x, v.y, v.w, v.h, 5); ctx.fill();
+                ctx.fillStyle = "#333"; ctx.beginPath(); ctx.arc(v.x + v.w/2, v.y + 15, 8, 0, Math.PI*2); ctx.fill();
+                ctx.fillStyle = "silver"; ctx.fillRect(v.x - 5, v.y + 20, v.w + 10, 4);
+            } else if (v.type === 'bus') {
+                ctx.fillRect(v.x, v.y, v.w, v.h);
+                ctx.fillStyle = "rgba(50,50,50,0.5)"; ctx.fillRect(v.x + 4, v.y + 10, v.w - 8, v.h - 20);
+                ctx.fillStyle = v.color; for(let i=20; i<v.h-20; i+=25) ctx.fillRect(v.x+4, v.y+i, v.w-8, 5);
+            }
+        }
+
+        function drawBone(x, y) {
+            ctx.save(); ctx.translate(x, y);
+            ctx.fillStyle = GAME_CONFIG.COLORS.BONE; 
+            ctx.beginPath(); ctx.rect(10, 15, 20, 10); ctx.fill();
+            const k = (kx, ky) => { ctx.beginPath(); ctx.arc(kx, ky, 7, 0, Math.PI*2); ctx.fill(); };
+            k(10, 15); k(10, 25); k(30, 15); k(30, 25);
+            ctx.restore();
+        }
+
+        function drawRoad() {
+            ctx.fillStyle = "#555"; ctx.fillRect(0,0,canvas.width, canvas.height);
+            ctx.strokeStyle = "#fff"; ctx.lineWidth = 4; ctx.setLineDash([40, 40]);
+            ctx.lineDashOffset = -(frameCount * 5) % 80; 
+            ctx.beginPath(); ctx.moveTo(canvas.width/2, -50); ctx.lineTo(canvas.width/2, canvas.height+50); ctx.stroke();
+            ctx.setLineDash([]); ctx.lineWidth = 8;
+            ctx.beginPath(); ctx.moveTo(20,0); ctx.lineTo(20,canvas.height); ctx.moveTo(canvas.width-20,0); ctx.lineTo(canvas.width-20,canvas.height); ctx.stroke();
+        }
+
+        // --- GAME LOGIC ---
+        function spawnObstacles() {
+            let spawnRate = GAME_CONFIG.SPAWN_RATES[level] || 60;
+            if (frameCount % spawnRate !== 0) return; 
+
+            let type = 'car';
+            let w = 40, h = 70, s = 3 + (level * 0.8);
+            let color = `hsl(${Math.random()*360}, 70%, 50%)`;
+
+            let rand = Math.random();
+            if (level === 2 && rand > 0.6) { type = 'moto'; w = 20; h = 50; s += 2; color = '#fff'; } 
+            else if (level === 3) {
+                if (rand > 0.7) { type = 'moto'; w = 20; h = 50; s += 3; color = '#fff'; }
+                else if (rand < 0.3) { type = 'bus'; w = 70; h = 140; s -= 1.5; color = '#FFD700'; } 
+            }
+            obstacles.push({ x: Math.random() * (canvas.width - w - 40) + 20, y: -150, w: w, h: h, speed: s, type: type, color: color });
+        }
+
+        function rectIntersect(r1, r2) {
+            return !(r2.x + 5 > r1.x + r1.w - 5 || r2.x + r2.w - 5 < r1.x + 5 || r2.y + 10 > r1.y + r1.h || r2.y + r2.h < r1.y + 10);
+        }
+
+        function levelComplete() {
+            if (level === 3) { endGame(true); } 
+            else {
+                level++; score += 100; levelTimer = GAME_CONFIG.LEVEL_DURATION;
+                player.x = 275; player.y = 400; obstacles = []; playSound('bark');
+            }
+        }
+
+        function gameLoop() {
+            if (gameState === "splash") {
+                ctx.clearRect(0, 0, canvas.width, canvas.height);
+                ctx.fillStyle = "#87CEEB"; ctx.fillRect(0,0,canvas.width, canvas.height);
+                ctx.fillStyle = "#4CAF50"; ctx.fillRect(0, 300, canvas.width, 200); 
+                animationId = requestAnimationFrame(gameLoop);
+                return;
+            }
+
+            if (gameState === "ended") {
+                if (level === 3 && lives > 0) {
+                     ctx.clearRect(0, 0, canvas.width, canvas.height);
+                     ctx.fillStyle = "#4CAF50"; ctx.fillRect(0,0,canvas.width, canvas.height);
+                     ctx.save(); ctx.translate(canvas.width/2 - 60, 200); ctx.scale(3, 3);
+                     drawCoonhound(0, 0, 40, 60, 1, true);
+                     ctx.restore();
+                }
+                return;
+            }
+
+            let now = Date.now();
+            let dt = (now - lastTime) / 1000;
+            lastTime = now;
+
+            levelTimer -= dt;
+            if (levelTimer <= 0) levelComplete();
+
+            // --- MOVEMENT LOGIC ---
+            // 1. Digital (Keyboard OR D-Pad Buttons)
+            if (keys.ArrowLeft || btnState.Left) {
+                if(player.x > 20) player.x -= GAME_CONFIG.PLAYER_SPEED;
+            }
+            if (keys.ArrowRight || btnState.Right) {
+                if(player.x < canvas.width - player.w - 20) player.x += GAME_CONFIG.PLAYER_SPEED;
+            }
+            if (keys.ArrowUp) { if(player.y > 0) player.y -= GAME_CONFIG.PLAYER_SPEED; }
+            if (keys.ArrowDown) { if(player.y < canvas.height - player.h) player.y += GAME_CONFIG.PLAYER_SPEED; }
+
+            // 2. Analog (Joystick) - Only applies if buttons aren't being pressed
+            if (!btnState.Left && !btnState.Right && (joystickVector.x !== 0 || joystickVector.y !== 0)) {
+                const mobileSpeed = GAME_CONFIG.PLAYER_SPEED * GAME_CONFIG.MOBILE_SPEED_RATIO;
+                const nextX = player.x + (joystickVector.x * mobileSpeed);
+                const nextY = player.y + (joystickVector.y * mobileSpeed);
+
+                if (nextX > 20 && nextX < canvas.width - player.w - 20) player.x = nextX;
+                if (nextY > 0 && nextY < canvas.height - player.h) player.y = nextY;
+            }
+
+            spawnObstacles();
+            if (frameCount % 100 === 0) bones.push({ x: Math.random()*(canvas.width-60)+30, y: -50, w:40, h:40, speed:4 });
+
+            ctx.clearRect(0, 0, canvas.width, canvas.height);
+            drawRoad();
+
+            bones.forEach((b, i) => {
+                b.y += b.speed;
+                drawBone(b.x, b.y);
+                if (rectIntersect(player, b)) { bones.splice(i, 1); score += 100; playSound('bone'); }
+                else if (b.y > canvas.height) bones.splice(i, 1);
+            });
+
+            let isInvincible = now < invulnerableUntil;
+            obstacles.forEach((obs, i) => {
+                obs.y += obs.speed;
+                drawVehicle(obs);
+                if (rectIntersect(player, obs)) {
+                    if (!isInvincible) {
+                        lives--; playSound('hit');
+                        invulnerableUntil = now + GAME_CONFIG.INVULNERABILITY_TIME; 
+                        if (lives <= 0) endGame(false);
+                    }
+                }
+                if (obs.y > canvas.height) { obstacles.splice(i, 1); score += 10; }
+            });
+
+            if (!isInvincible || Math.floor(now / 100) % 2 === 0) drawCoonhound(player.x, player.y, player.w, player.h, 1, false);
+
+            if (levelTimer > GAME_CONFIG.LEVEL_DURATION - 2 && level > 1) {
+                ctx.fillStyle = "yellow"; ctx.font = "bold 40px Arial"; ctx.textAlign = "center";
+                ctx.fillText("LEVEL " + level, canvas.width/2, 150);
+            }
+
+            ui.score.innerText = score;
+            ui.level.innerText = level;
+            ui.time.innerText = Math.ceil(levelTimer);
+            ui.hearts.innerHTML = HEART_SVG.repeat(lives);
+            ui.time.style.color = (levelTimer <= 5) ? "#ff4444" : "white";
+
+            frameCount++;
+            animationId = requestAnimationFrame(gameLoop);
+        }
+
+        // --- CONTROL ---
+        function startGame() {
+            initAudio(); playSound('bark');
+            if (musicEnabled) bgMusic.play().catch(e => {});
+            ui.splash.style.display = 'none';
+            ui.container.style.display = 'flex';
+            resetGameLogic();
+            gameState = "playing";
+            gameLoop();
+        }
+
+        function endGame(victory) {
+            gameState = "ended";
+            cancelAnimationFrame(animationId);
+            bgMusic.pause();
+            const highScores = saveScore(score);
+            localStorage.setItem('smokeyScores', JSON.stringify(highScores));
+            ui.container.style.display = 'none';
+            ui.end.style.display = 'block';
+            
+            if (victory) {
+                playWinMusic();
+                ui.endTitle.innerText = "YOU MADE IT!";
+                ui.endTitle.style.color = GAME_CONFIG.COLORS.TEXT_WIN;
+                ui.endMessage.innerHTML = "Smokey arrived at the <strong>Digital Learning Building</strong> safely!";
+                gameLoop(); 
+            } else {
+                ui.endTitle.innerText = "OH NO!";
+                ui.endTitle.style.color = GAME_CONFIG.COLORS.TEXT_LOSE;
+                ui.endMessage.innerHTML = "The traffic in Knoxville is too crazy.<br>Smokey needs a nap.";
+            }
+            ui.finalScore.innerText = "Final Score: " + score;
+            ui.scoreTable.innerHTML = `<tr><th>Date</th><th>Score</th></tr>` + highScores.map(s => `<tr><td>${s.date}</td><td>${s.score}</td></tr>`).join('');
+        }
+
+        function resetGame() {
+            ui.end.style.display = 'none';
+            ui.container.style.display = 'flex';
+            resetGameLogic();
+            playSound('bark');
+            if (musicEnabled) { bgMusic.currentTime = 0; bgMusic.play().catch(e => {}); }
+            gameState = "playing";
+            gameLoop();
+        }
+
+        function resetGameLogic() {
+            level = 1; lives = GAME_CONFIG.STARTING_LIVES; score = 0;
+            levelTimer = GAME_CONFIG.LEVEL_DURATION; frameCount = 0;
+            player.x = 275; player.y = 400;
+            obstacles = []; bones = []; lastTime = Date.now();
+        }
+
+        function saveScore(s) {
+            let sc = JSON.parse(localStorage.getItem('smokeyScores')) || [];
+            sc.push({ score: s, date: new Date().toLocaleDateString() });
+            sc.sort((a, b) => b.score - a.score);
+            return sc.slice(0, 5); 
+        }
+
+        gameLoop();
+
+    </script>
+</body>
+</html>
